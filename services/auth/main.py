@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from pydantic import BaseModel
 
 from auth import (
     authenticate,
@@ -21,6 +19,7 @@ from google_auth import (
 )
 from service_common.internal import verify_internal
 from service_common.jwt_util import create_token
+from service_common.schemas import LlmSettingsBody, LoginBody, ThemeBody
 from user_llm import (
     clear_user_llm,
     get_user_llm,
@@ -32,24 +31,6 @@ from user_llm import (
 )
 
 app = FastAPI(title="Termai Auth Service")
-
-
-class LoginBody(BaseModel):
-    username: str
-    password: str
-
-
-class LlmSettingsBody(BaseModel):
-    provider: str
-    api_key: str = ""
-    base_url: str
-    model: str
-    fallback_model: str = ""
-    max_output_tokens: int | None = None
-
-
-class ThemeBody(BaseModel):
-    theme: str
 
 
 def _user_info(user_id: str) -> dict[str, Any]:

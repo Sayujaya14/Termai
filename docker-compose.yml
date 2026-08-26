@@ -11,6 +11,7 @@ services:
       TERMAI_DATA_DIR: /data
       AUTH_URL: http://auth:8001
       MEMORY_URL: http://memory:8002
+      PROFILE_URL: http://profile:8004
       AGENT_URL: http://agent:8003
       TERMAI_WEB_URL: http://localhost:8501
       TERMAI_GATEWAY_PUBLIC_URL: http://localhost:8000
@@ -21,6 +22,8 @@ services:
       auth:
         condition: service_started
       memory:
+        condition: service_started
+      profile:
         condition: service_started
       agent:
         condition: service_started
@@ -64,6 +67,25 @@ services:
       - "8002"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  profile:
+    build:
+      context: .
+      dockerfile: services/profile/Dockerfile
+    env_file:
+      - .env
+    environment:
+      TERMAI_DATA_DIR: /data
+    volumes:
+      - termai-data:/data
+      - ./users.json:/data/users.json
+    expose:
+      - "8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
       interval: 15s
       timeout: 5s
       retries: 5
