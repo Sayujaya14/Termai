@@ -12,14 +12,7 @@ from rich.panel import Panel
 from config import MAX_TOKENS, PROVIDER_PRESETS, SYSTEM_PROMPT, calculate_cost
 from user_llm import create_chat_completion, resolve_llm_for_run
 from tools import TOOLS, handle_tool
-from memory import (
-    get_conversation_messages,
-    get_memory_context,
-    save_conversation_turn,
-    save_task,
-    sync_tasks_to_chat,
-    update_summary,
-)
+from memory_backend import get_memory_backend
 from paths import make_task_workspace, user_agent_home, workspace_display_name
 from skills import format_skill_catalog, load_skill_instructions
 from persona import build_system_prompt, ensure_persona_files
@@ -44,34 +37,13 @@ def trim_messages(messages: list) -> list:
     return system + rest
 
 
-HISTORY_SYSTEM_NOTE = """
-The user and assistant messages above are REAL prior turns with this user (persisted across runs).
-Use them when answering questions about earlier questions or context.
-If an older assistant reply said you cannot remember past sessions, ignore that — you have this history now.
-Quote or paraphrase the user's earlier user messages when asked what they asked before.
-"""
-
-
 def _chat_memory_label() -> str:
     """Synthetic workspace label for chat-only runs (no files on disk)."""
     return f"(chat/{datetime.now().strftime('%Y%m%d_%H%M%S')})"
 
 
-def _build_messages_with_history(
-    user_id: str,
-    system_content: str,
-    user_content: str,
-    *,
-    history: list[dict] | None = None,
-) -> tuple[list[dict], bool]:
-    """System prompt + prior user/assistant turns + current user message."""
-    if history is None:
-        history = get_conversation_messages(user_id)
-    messages: list[dict] = [{"role": "system", "content": system_content}]
-    if history:
-        messages.extend(history)
-    messages.append({"role": "user", "content": user_content})
-    return messages, bool(history)
+def _build_messages(system_content: str, user_content: str) -> list[dict]:
+    return [{"role": "system", "content": system_content}, {"role": "user", "content": user_content}]
 
 
 def _user_display_name(user_id: str) -> str:
@@ -91,11 +63,11 @@ def answer_directly(
     needs_memory_log: bool = False,
 ):
     """Answer simple questions without workspace, tools or file creation."""
+    mem = get_memory_backend(user_id)
     memory_label = _chat_memory_label()
-    save_task(user_id, task, memory_label)
+    mem.save_task(user_id, task, memory_label)
     display = _user_display_name(user_id)
     ensure_persona_files(user_id, display)
-    sync_tasks_to_chat(user_id)
     system = build_system_prompt(
         user_id, SYSTEM_PROMPT, chat_only=True, display_name=display
     )
@@ -112,26 +84,24 @@ def answer_directly(
             "When asked what skills you have, list these exactly — do not invent others:\n"
             + catalog
         )
+    mem_section = mem.get_memory_prompt_section(user_id, task)
+    if mem_section:
+        chat_system += mem_section
     user_content = task
     if needs_memory_log:
-        task_log = get_memory_context(user_id)
+        task_log = mem.get_memory_context(user_id)
         if task_log:
             user_content = (
                 f"{task}\n\nTask log (chronological — use to recall earlier questions):\n{task_log}"
             )
-    history = get_conversation_messages(user_id)
-    if history:
-        chat_system += HISTORY_SYSTEM_NOTE
-    messages, had_history = _build_messages_with_history(
-        user_id, chat_system, user_content, history=history
-    )
-    if callback and (had_history or needs_memory_log):
-        callback("thinking", "💬 Using conversation history from past runs")
+    messages = _build_messages(chat_system, user_content)
+    if callback and (mem_section or needs_memory_log):
+        callback("thinking", "💬 Using memory from past runs")
     resolved = resolve_llm_for_run(user_id)
     response = create_chat_completion(user_id, messages=messages)
     # no tools passed — so LLM physically cannot call any
     answer = response.choices[0].message.content or ""
-    save_conversation_turn(user_id, task, answer, workspace=memory_label)
+    mem.save_conversation_turn(user_id, task, answer, workspace=memory_label)
     input_tokens = response.usage.prompt_tokens if response.usage else 0
     output_tokens = response.usage.completion_tokens if response.usage else 0
     cost = calculate_cost(input_tokens, output_tokens, model=resolved.model)
@@ -139,7 +109,7 @@ def answer_directly(
     usage_str = f"🪙 {input_tokens + output_tokens} tokens ({input_tokens} in / {output_tokens} out) — {cost_str}"
 
     summary = f"{(answer or '')[:180]} | {usage_str}"
-    update_summary(user_id, memory_label, summary)
+    mem.update_summary(user_id, memory_label, summary)
 
     if callback:
         callback("thinking", "💾 Saved to memory (chat only — no workspace files)")
@@ -171,9 +141,9 @@ def run_agent(task: str, user_id: str, callback=None, upload: tuple[str, bytes] 
         )
         return
 
+    mem = get_memory_backend(user_id)
     display = _user_display_name(user_id)
     ensure_persona_files(user_id, display)
-    sync_tasks_to_chat(user_id)
     agent_home = user_agent_home(user_id)
 
     workspace = make_task_workspace(user_id, task)
@@ -193,7 +163,7 @@ def run_agent(task: str, user_id: str, callback=None, upload: tuple[str, bytes] 
         if callback:
             callback("thinking", f"📎 Uploaded: {os.path.basename(path)}")
 
-    memory_ctx = get_memory_context(user_id)
+    memory_ctx = mem.get_memory_context(user_id)
     memory_section = f"\n\nMemory (past tasks):\n{memory_ctx}" if memory_ctx else ""
 
     skill = None
@@ -205,12 +175,12 @@ def run_agent(task: str, user_id: str, callback=None, upload: tuple[str, bytes] 
         if callback:
             callback("skill", f"📖 Skill: {route.skill_file}")
 
-    save_task(user_id, task, workspace)
+    mem.save_task(user_id, task, workspace)
 
     system_content = build_system_prompt(user_id, SYSTEM_PROMPT, display_name=display)
-    history = get_conversation_messages(user_id)
-    if history:
-        system_content += HISTORY_SYSTEM_NOTE
+    mem_section = mem.get_memory_prompt_section(user_id, task)
+    if mem_section:
+        system_content += mem_section
     user_content = (
         f"Task workspace (save all scripts and outputs here): {workspace}\n"
         f"Agent home (persona + memory files): {agent_home}\n"
@@ -218,13 +188,11 @@ def run_agent(task: str, user_id: str, callback=None, upload: tuple[str, bytes] 
         f"{upload_section}{memory_section}{skill_section}\n\nTask: {task}"
     )
 
-    messages, had_history = _build_messages_with_history(
-        user_id, system_content, user_content, history=history
-    )
-    if had_history:
-        console.print("[dim]💬 Loaded conversation history[/dim]")
+    messages = _build_messages(system_content, user_content)
+    if mem_section:
+        console.print("[dim]💬 Loaded relevant memories[/dim]")
         if callback:
-            callback("thinking", "💬 Using conversation history from past runs")
+            callback("thinking", "💬 Using memory from past runs")
 
     console.print(Panel(
         f"[bold white]{task}[/bold white]",
@@ -278,8 +246,8 @@ def run_agent(task: str, user_id: str, callback=None, upload: tuple[str, bytes] 
             cost_str = f"${cost:.4f}" if cost >= 0.0001 else "< $0.0001"
             usage_str = f"🪙 {total_input_tokens + total_output_tokens} tokens ({total_input_tokens} in / {total_output_tokens} out) — {cost_str}"
 
-            update_summary(user_id, workspace, f"{summary[:180]} | {usage_str}")
-            save_conversation_turn(
+            mem.update_summary(user_id, workspace, f"{summary[:180]} | {usage_str}")
+            mem.save_conversation_turn(
                 user_id, task, summary, workspace=workspace
             )
             if callback:

@@ -7,10 +7,10 @@ import sys
 
 import bcrypt
 
-from paths import GOOGLE_USER_ID_RE, USER_ID_RE
+from paths import GOOGLE_USER_ID_RE, USER_ID_RE, users_file_path
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-USERS_FILE = os.getenv("TERMAI_USERS_FILE", os.path.join(BASE_DIR, "users.json"))
+USERS_FILE = users_file_path()
 USERNAME_RE = USER_ID_RE
 
 
