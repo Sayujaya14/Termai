@@ -19,7 +19,18 @@ MEMORY_URL = os.getenv("MEMORY_URL", "http://memory:8002").rstrip("/")
 AGENT_URL = os.getenv("AGENT_URL", "http://agent:8003").rstrip("/")
 INTERNAL_TOKEN = os.getenv("TERMAI_INTERNAL_TOKEN", "dev-internal-token")
 WEB_URL = os.getenv("TERMAI_WEB_URL", "http://localhost:8501").rstrip("/")
+GATEWAY_PUBLIC_URL = os.getenv("TERMAI_GATEWAY_PUBLIC_URL", "http://localhost:8000").rstrip("/")
 GOOGLE_CALLBACK_PATH = "/api/v1/auth/google/callback"
+
+
+def _oauth_redirect_uri() -> str:
+    """Public callback URL for Google OAuth (must match Google Cloud Console)."""
+    from config import GOOGLE_REDIRECT_URI
+
+    configured = (GOOGLE_REDIRECT_URI or "").strip().rstrip("/")
+    if configured.endswith(GOOGLE_CALLBACK_PATH):
+        return configured
+    return f"{GATEWAY_PUBLIC_URL}{GOOGLE_CALLBACK_PATH}"
 
 app = FastAPI(title="Termai Gateway")
 app.add_middleware(
@@ -145,9 +156,8 @@ async def auth_ready():
 
 
 @app.get("/api/v1/auth/google/url")
-async def google_url(request: Request):
-    base = str(request.base_url).rstrip("/")
-    redirect_uri = f"{base}{GOOGLE_CALLBACK_PATH}"
+async def google_url():
+    redirect_uri = _oauth_redirect_uri()
     async with httpx.AsyncClient(timeout=30.0) as client:
         r = await client.get(
             f"{AUTH_URL}/internal/google/url",
