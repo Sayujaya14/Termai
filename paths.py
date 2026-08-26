@@ -3,7 +3,8 @@ Filesystem paths for per-user workspaces, agent home, and task folders.
 
 Each user gets:
   workspaces/<user_id>/           — agent home (persona .md files) + task subfolders
-  memory/<user_id>.toon           — task history (see memory.py)
+  workspaces/<user_id>/state.db   — task history (see state_db.py)
+  workspaces/<user_id>/.mem0/     — semantic memory (see mem0_store.py)
 """
 
 import os
@@ -14,8 +15,13 @@ USER_ID_RE = re.compile(r"^[a-z][a-z0-9_]{2,31}$")
 GOOGLE_USER_ID_RE = re.compile(r"^g_[a-f0-9]{16}$")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-WORKSPACES_ROOT = os.path.join(BASE_DIR, "workspaces")
-MEMORY_DIR = os.path.join(BASE_DIR, "memory")
+_DATA_ROOT = os.getenv("TERMAI_DATA_DIR", BASE_DIR)
+WORKSPACES_ROOT = os.path.join(_DATA_ROOT, "workspaces")
+
+
+def users_file_path() -> str:
+    """Path to users.json (auth); defaults under TERMAI_DATA_DIR."""
+    return os.getenv("TERMAI_USERS_FILE", os.path.join(_DATA_ROOT, "users.json"))
 
 _TASK_FOLDER_TS = re.compile(r"_\d{8}_\d{6}$")
 
@@ -47,6 +53,16 @@ def user_workspace_root(user_id: str) -> str:
 def user_agent_home(user_id: str) -> str:
     """Per-user home for persona/bootstrap markdown (AGENTS.md, SOUL.md, etc.)."""
     return user_workspace_root(user_id)
+
+
+def user_state_db(user_id: str) -> str:
+    """Per-user SQLite task log: workspaces/<user>/state.db."""
+    return os.path.join(user_workspace_root(user_id), "state.db")
+
+
+def user_mem0_dir(user_id: str) -> str:
+    """Per-user Mem0 storage root: workspaces/<user>/.mem0/."""
+    return os.path.join(user_workspace_root(user_id), ".mem0")
 
 
 def user_skills_dir(user_id: str) -> str:
@@ -86,8 +102,6 @@ def sanitize_paths_for_ui(text: str) -> str:
     result = text
     ws_pattern = re.compile(re.escape(WORKSPACES_ROOT) + r"(?:/[^/\s\"'<>]+)+")
     result = ws_pattern.sub(lambda m: workspace_display_name(m.group(0)), result)
-    mem_pattern = re.compile(re.escape(MEMORY_DIR) + r"/[^\s\"'<>]+")
-    result = mem_pattern.sub("memory store", result)
     base_pattern = re.compile(re.escape(BASE_DIR) + r"/[^\s\"'<>]+")
     result = base_pattern.sub("[private]", result)
     return result

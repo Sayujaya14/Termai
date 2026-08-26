@@ -1,0 +1,101 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      TERMAI_DATA_DIR: /data
+      AUTH_URL: http://auth:8001
+      MEMORY_URL: http://memory:8002
+      AGENT_URL: http://agent:8003
+      TERMAI_WEB_URL: http://localhost:8501
+    volumes:
+      - termai-data:/data
+    depends_on:
+      auth:
+        condition: service_started
+      memory:
+        condition: service_started
+      agent:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    env_file:
+      - .env
+    environment:
+      TERMAI_DATA_DIR: /data
+    volumes:
+      - termai-data:/data
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  memory:
+    build:
+      context: .
+      dockerfile: services/memory/Dockerfile
+    env_file:
+      - .env
+    environment:
+      TERMAI_DATA_DIR: /data
+    volumes:
+      - termai-data:/data
+    expose:
+      - "8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  agent:
+    build:
+      context: .
+      dockerfile: services/agent/Dockerfile
+    env_file:
+      - .env
+    environment:
+      TERMAI_DATA_DIR: /data
+      TERMAI_MEMORY_URL: http://memory:8002
+    volumes:
+      - termai-data:/data
+    expose:
+      - "8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    environment:
+      TERMAI_API_URL: http://gateway:8000
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  termai-data:

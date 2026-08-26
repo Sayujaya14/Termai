@@ -50,12 +50,6 @@ MAX_TOKENS = 80000  # rough context budget for message trimming
 # Cap completion length sent to the API (OpenRouter bills/reserves by this limit)
 MAX_OUTPUT_TOKENS = int(os.getenv("TERMAI_MAX_OUTPUT_TOKENS", "4096"))
 
-# Cross-run conversation memory (ChatGPT-style), stored in memory/<user>.toon @chat
-CONVERSATION_MAX_TURNS = int(os.getenv("TERMAI_CONVERSATION_MAX_TURNS", "15"))
-CONVERSATION_MAX_CHARS = int(os.getenv("TERMAI_CONVERSATION_MAX_CHARS", "24000"))
-CONVERSATION_USER_MAX = 4000  # max chars stored per user message in history
-CONVERSATION_ASSISTANT_MAX = 8000  # max chars stored per assistant reply in history
-
 # Google OAuth (optional — web UI "Sign in with Google")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()

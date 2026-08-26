@@ -5,13 +5,12 @@ __pycache__/
 .env
 .termai_key
 users.json
-memory/
-memory.toon
 workspaces/
+**/state.db
+**/.mem0/
 
 
 test.py
 test.html
 test.txt
 scenario-testing-report (28).html
-memory.toon.bak

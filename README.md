@@ -11,7 +11,7 @@ An AI coding agent with full terminal access, delivered as both a Streamlit web 
 - 👤 **Multi-user auth** — username/password (bcrypt) and optional Google sign-in
 - 🔑 **Per-user LLM settings** — provider, API key, model, fallback, and output-token cap (Settings page), with server `.env` defaults as a fallback
 - 🔒 **API keys encrypted at rest** in `users.json` (see [Security](#security))
-- 🧠 **Persistent memory** — task history plus ChatGPT-style conversation recall across runs (TOON format)
+- 🧠 **Persistent memory** — per-user SQLite task log + Mem0 semantic recall
 - 🪪 **Persona / bootstrap files** per user (AGENTS.md, SOUL.md, USER.md, …) injected into the system prompt
 - 📊 **One-call reports** — styled self-contained EDA report and time-series ARIMA forecast report (HTML + CSV)
 - 📖 **Skill guides** for common tasks (EDA, forecasting, web scraping) plus per-user personal skills
@@ -168,8 +168,9 @@ Termai/
 ├── secrets_crypto.py     # symmetric encryption-at-rest for API keys
 ├── config.py             # env config, system prompt, danger patterns, pricing
 ├── persona.py            # OpenClaw-style persona/bootstrap files → system prompt
-├── memory.py             # per-user task + conversation memory (TOON)
-├── toon.py               # TOON serializer/parser
+├── memory.py             # SQLite task log + Mem0 recall facade
+├── state_db.py           # per-user workspaces/<user>/state.db
+├── mem0_store.py         # per-user workspaces/<user>/.mem0/
 ├── skills.py             # skill catalog matching & loading
 ├── report_html.py        # EDA + ARIMA forecast HTML report builders
 ├── paths.py              # per-user agent home & task workspace paths
@@ -188,8 +189,7 @@ Termai/
 ├── skills/               # built-in skill guides (eda_report, forecasting, web_scraping)
 ├── .streamlit/config.toml# Streamlit theme base
 ├── users.json.example    # template user accounts
-├── memory/               # per-user *.toon (gitignored)
-└── workspaces/           # per-user/per-task run folders (gitignored)
+└── workspaces/           # per-user agent home + task folders (gitignored)
 ```
 
 ## Reports
