@@ -12,10 +12,10 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel
 
 from agent import run_agent
 from service_common.internal import verify_internal
+from service_common.schemas import RunBody
 from workspace_zip import zip_workspace
 
 app = FastAPI(title="Termai Agent Service")
@@ -24,12 +24,6 @@ app = FastAPI(title="Termai Agent Service")
 _run_queues: dict[str, asyncio.Queue] = {}
 _run_meta: dict[str, dict[str, Any]] = {}
 _run_lock = threading.Lock()
-
-
-class RunBody(BaseModel):
-    task: str
-    upload_filename: str | None = None
-    upload_data_b64: str | None = None
 
 
 def _get_queue(run_id: str) -> asyncio.Queue:

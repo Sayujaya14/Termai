@@ -111,13 +111,7 @@ class HttpMemoryBackend:
         )
 
 
-_backend: MemoryBackend | None = None
-
-
 def get_memory_backend(user_id: str) -> MemoryBackend:
-    global _backend
     if MEMORY_URL:
         return HttpMemoryBackend(MEMORY_URL, user_id)
-    if _backend is None:
-        _backend = LocalMemoryBackend()
-    return _backend
+    return LocalMemoryBackend()
