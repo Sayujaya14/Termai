@@ -13,8 +13,10 @@ services:
       MEMORY_URL: http://memory:8002
       AGENT_URL: http://agent:8003
       TERMAI_WEB_URL: http://localhost:8501
+      TERMAI_GATEWAY_PUBLIC_URL: http://localhost:8000
     volumes:
       - termai-data:/data
+      - ./users.json:/data/users.json
     depends_on:
       auth:
         condition: service_started
@@ -38,6 +40,7 @@ services:
       TERMAI_DATA_DIR: /data
     volumes:
       - termai-data:/data
+      - ./users.json:/data/users.json
     expose:
       - "8001"
     healthcheck:
@@ -56,6 +59,7 @@ services:
       TERMAI_DATA_DIR: /data
     volumes:
       - termai-data:/data
+      - ./users.json:/data/users.json
     expose:
       - "8002"
     healthcheck:
@@ -75,6 +79,7 @@ services:
       TERMAI_MEMORY_URL: http://memory:8002
     volumes:
       - termai-data:/data
+      - ./users.json:/data/users.json
     expose:
       - "8003"
     healthcheck:
